@@ -20,6 +20,11 @@ state_fonts() { capture omarchy font list | lines_to_array; }
 state_theme() { capture omarchy-theme-current | head -n1; }
 state_font() { capture omarchy font current | head -n1; }
 state_textscale() { capture omarchy display text size | grep -oE '[0-9]+(\.[0-9]+)?' | head -n1; }
+
+# Omarchy's answer for which layout empty workspaces start in — its own saved
+# choice, else Hyprland's. Empty on a shell that predates the command, which
+# is how the page knows to fall back to the raw Hyprland setting.
+state_layoutdefault() { capture omarchy-hyprland-workspace-layout-default 2>/dev/null; }
 state_monitors() { monitor_state 2>/dev/null || echo '[]'; }
 
 # Speed and full opacity are not keywords, so they ride along with the ones
@@ -113,6 +118,7 @@ state_slice() {
     theme) jq -cn --arg v "$(state_theme)" '{ theme: $v }' ;;
     font) jq -cn --arg v "$(state_font)" '{ font: $v }' ;;
     textScale) jq -cn --arg v "$(state_textscale)" '{ textScale: (($v | tonumber?) // 1) }' ;;
+    layoutDefault) jq -cn --arg v "$(state_layoutdefault)" '{ layoutDefault: $v }' ;;
 
     themes) jq -cn --argjson v "$(state_themes)" '{ themes: $v }' ;;
     fonts) jq -cn --argjson v "$(state_fonts)" '{ fonts: $v }' ;;
@@ -184,13 +190,14 @@ state() {
   # Named slices answer on their own; with nothing named, the whole document.
   if (( $# > 0 )); then state_slices "$@"; return; fi
 
-  local cfg themes fonts theme font nightlight hypr hyprchanged searchindex monitors compose plugins pluginupdates selfupdate agents groups iconfonts datetime herdr textscale workspaces branding
+  local cfg themes fonts theme font nightlight hypr hyprchanged searchindex monitors compose plugins pluginupdates selfupdate agents groups iconfonts datetime herdr textscale layoutdefault workspaces branding
   cfg=$(read_shell_json)
 
   # Before the block, both of them: this is the one part of a state read that
   # writes, and the menu cache is filled here so that every producer inherits
   # it rather than each subshell parsing the menu again and losing it.
   heal_managed_lua
+  layout_override_retire
   menu_entries >/dev/null
   i18n_load
 
@@ -200,6 +207,7 @@ state() {
   par_run theme state_theme
   par_run font state_font
   par_run textscale state_textscale
+  par_run layoutdefault state_layoutdefault
   par_run nightlight nightlight_enabled
   par_run hypr state_hypr
   par_run hyprchanged state_changed
@@ -234,6 +242,7 @@ state() {
   theme=$(par_get theme)
   font=$(par_get font)
   textscale=$(par_get textscale)
+  layoutdefault=$(par_get layoutdefault)
   nightlight=$(par_get nightlight false)
   hypr=$(par_get hypr '{}')
   hyprchanged=$(par_get hyprchanged '[]')
@@ -325,6 +334,7 @@ state() {
     --argjson power "${power:-{\}}" \
     --argjson audio "${audio:-{\}}" \
     --arg textScale "${textscale:-1}" \
+    --arg layoutDefault "${layoutdefault:-}" \
     '{
       theme: $theme,
       themes: $themes,
@@ -332,6 +342,7 @@ state() {
       fonts: $fonts,
       nightlight: $nightlight,
       textScale: (($textScale | tonumber?) // 1),
+      layoutDefault: $layoutDefault,
       bar: '"$BAR_STATE_JQ"',
       idle: {
         screensaver: (($cfg.idle.screensaver // 150) | tonumber? // 150),

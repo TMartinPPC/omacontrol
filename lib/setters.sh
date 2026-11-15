@@ -30,6 +30,7 @@ setting_current() {
     theme) omarchy-theme-current 2>/dev/null | head -n1 ;;
     font) omarchy font current 2>/dev/null | head -n1 ;;
     text-scale) omarchy display text size 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | head -n1 ;;
+    workspace-layout) omarchy-hyprland-workspace-layout-default 2>/dev/null | head -n1 ;;
     nightlight) nightlight_enabled ;;
     bar-position) jq -r '.bar.position // "top"' <<<"$(read_shell_json)" ;;
     # Read as the bar reads it (see BAR_STATE_JQ), or a reset puts back an
@@ -183,6 +184,13 @@ set_key_apply() {
     theme) [[ -n $value ]] || die "no theme given"; omarchy-theme-set "$value" ;;
     font) [[ -n $value ]] || die "no font given"; omarchy font set "$value" ;;
     text-scale) [[ -n $value ]] || die "no text size given"; omarchy display text size "$value" ;;
+    workspace-layout)
+      # Master stays a Hyprland setting Omarchy has no say over; the page
+      # offers it only where the command cannot answer.
+      case $value in
+        dwindle|scrolling|floating) omarchy-hyprland-workspace-layout-default "$value" ;;
+        *) die "'$value' is not a layout Omarchy sets" ;;
+      esac ;;
     nightlight)
       # The toggle script has no absolute set, so only flip when the requested
       # state differs from the live one — repeated clicks stay idempotent.

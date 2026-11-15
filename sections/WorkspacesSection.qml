@@ -131,7 +131,8 @@ Ui.SectionBody {
           { value: "", label: Ui.Strings.t("workspaces.default") },
           { value: "dwindle", label: Ui.Strings.t("workspaces.dwindle") },
           { value: "master", label: Ui.Strings.t("workspaces.master") },
-          { value: "scrolling", label: Ui.Strings.t("workspaces.scrolling") }
+          { value: "scrolling", label: Ui.Strings.t("workspaces.scrolling") },
+          { value: "floating", label: Ui.Strings.t("workspaces.floating") }
         ]
         value: String(setupGroup.modelData.layout || "")
         onPicked: function(next) { page.app.run(["workspaces", "setup", "set", setupGroup.id, "layout", next]) }

@@ -5,13 +5,24 @@ import "../ui" as Ui
 // row reads, and the calls every control makes.
 //
 // The tiling engine, and the knobs belonging to whichever one is running.
-// Showing all three engines' settings at once would mostly show settings that
+// Showing all engines' settings at once would mostly show settings that
 // do nothing, so each group appears only when its engine is the active one.
+//
+// From Omarchy 4.5 the default layout is Omarchy's to answer — its menu
+// saves a choice that wins over Hyprland's own — so the engine is asked of
+// `omarchy-hyprland-workspace-layout-default`, and a change goes through it
+// too. Where the command cannot answer, an older shell, the raw Hyprland
+// setting is read and written as it always was.
 Ui.SectionBody {
   id: page
   property var app: null
 
-  readonly property string engine: String(app.hyprValue("layout", "dwindle"))
+  // Empty when the shell predates the command.
+  readonly property bool omarchyOwns: String(app.stateDoc.layoutDefault || "") !== ""
+  readonly property string engine: omarchyOwns
+    ? String(app.stateDoc.layoutDefault)
+    : String(app.hyprValue("layout", "dwindle"))
+  readonly property string settingKey: omarchyOwns ? "workspace-layout" : "layout"
 
   Ui.SettingGroup {
     title: Ui.Strings.t("layout.engine")
@@ -20,14 +31,22 @@ Ui.SectionBody {
       label: Ui.Strings.t("common.layout")
       description: Ui.Strings.t("layout.layoutDescription")
       value: page.engine
-      options: [
-        { value: "dwindle", label: Ui.Strings.t("layout.dwindle") },
-        { value: "master", label: Ui.Strings.t("layout.master") },
-        { value: "scrolling", label: Ui.Strings.t("layout.scrolling") }
-      ]
-      onPicked: function(next) { page.app.setHypr("layout", next) }
-      changed: page.app.isChanged("layout")
-      onResetRequested: page.app.resetSetting("layout")
+      options: {
+        var out = [
+          { value: "dwindle", label: Ui.Strings.t("layout.dwindle") },
+          { value: "master", label: Ui.Strings.t("layout.master") },
+          { value: "scrolling", label: Ui.Strings.t("layout.scrolling") },
+          { value: "floating", label: Ui.Strings.t("layout.floating") }
+        ]
+        // Omarchy sets three layouts and no master; a machine still running
+        // one keeps the choice until it moves off.
+        if (page.omarchyOwns)
+          out = out.filter(function(o) { return o.value !== "master" })
+        return out
+      }
+      onPicked: function(next) { page.app.set(page.settingKey, next) }
+      changed: page.app.isChanged(page.settingKey)
+      onResetRequested: page.app.resetSetting(page.settingKey)
     }
   }
 
