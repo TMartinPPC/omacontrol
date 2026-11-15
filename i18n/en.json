@@ -923,7 +923,7 @@
   "ui.wifiRow.saved": "Saved",
   "usage.byModel": "By model",
   "usage.empty": "No agent usage to report",
-  "usage.emptyDescription": "Nothing on this machine collects it. Omarchy ships collectors for Claude Code, Codex and Fireworks.",
+  "usage.emptyDescription": "Nothing on this machine collects it. Omarchy ships a collector for each agent it can serve.",
   "usage.inHours": "in %1 h",
   "usage.inMinutes": "in %1 min",
   "usage.last7Days": "Last 7 days",
