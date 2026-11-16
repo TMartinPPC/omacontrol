@@ -189,6 +189,14 @@ set_key_apply() {
       # offers it only where the command cannot answer.
       case $value in
         dwindle|scrolling|floating) omarchy-hyprland-workspace-layout-default "$value" ;;
+        master)
+          # A machine whose original was master had no Omarchy default: the
+          # choice lived in Hyprland's general:layout alone. Both go back —
+          # the value live, and the saved default deleted, since anything
+          # Omarchy had saved would keep winning over the option.
+          hypr_apply_live general:layout master str
+          rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts/default.lua"
+          omarchy-restart-hyprctl >/dev/null 2>&1 || true ;;
         *) die "'$value' is not a layout Omarchy sets" ;;
       esac ;;
     nightlight)

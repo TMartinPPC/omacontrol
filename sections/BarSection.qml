@@ -179,10 +179,11 @@ Ui.SectionBody {
           }
 
           // Which section a widget belongs to is one decision, so it is one
-          // button: Move asks, and the sections it is not in answer.
+          // button: Move asks, and the sections it is not in answer. A spacer
+          // has no business in the tray drawer, whatever its section.
           property bool choosing: false
           readonly property var elsewhere: page.sectionKeys.filter(function(s) {
-            return s !== widgetRow.section
+            return s !== widgetRow.section && !(widgetRow.isSpacer && s === "tray")
           })
 
           // One width for the lot, so every name in the list starts in the

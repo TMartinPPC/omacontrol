@@ -391,7 +391,7 @@
   "layout.fillOnOneColumnDescription": "Lets a lone column use the whole screen.",
   "layout.floating": "Floating",
   "layout.inherit": "Inherit",
-  "layout.layoutDescription": "Scrolling gives you niri-style side-scrolling columns. Floating gives a workspace titlebars and a dock.",
+  "layout.layoutDescription": "Scrolling gives you niri-style side-scrolling columns. Floating turns a workspace into a floating desktop, titlebars and dock and all.",
   "layout.left": "Left",
   "layout.master": "Master",
   "layout.masterSide": "Master side",
