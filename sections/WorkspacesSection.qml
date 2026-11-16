@@ -8,6 +8,10 @@ Ui.SectionBody {
   id: page
   property var app: null
 
+  // Omarchy answers the default workspace layout from 4.5 on; where it
+  // cannot, neither can a per-workspace floating layout be asked of it.
+  readonly property bool omarchyOwnsLayouts: String(app.stateDoc.layoutDefault || "") !== ""
+
   readonly property var rules: app.workspaceRules
   readonly property var setups: app.workspaceSetups
   readonly property var displays: (app.monitors !== undefined ? app.monitors : []).filter(function(m) {
@@ -131,9 +135,8 @@ Ui.SectionBody {
           { value: "", label: Ui.Strings.t("workspaces.default") },
           { value: "dwindle", label: Ui.Strings.t("workspaces.dwindle") },
           { value: "master", label: Ui.Strings.t("workspaces.master") },
-          { value: "scrolling", label: Ui.Strings.t("workspaces.scrolling") },
-          { value: "floating", label: Ui.Strings.t("workspaces.floating") }
-        ]
+          { value: "scrolling", label: Ui.Strings.t("workspaces.scrolling") }
+        ].concat(page.omarchyOwnsLayouts ? [{ value: "floating", label: Ui.Strings.t("workspaces.floating") }] : [])
         value: String(setupGroup.modelData.layout || "")
         onPicked: function(next) { page.app.run(["workspaces", "setup", "set", setupGroup.id, "layout", next]) }
       }
