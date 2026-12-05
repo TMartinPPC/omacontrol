@@ -80,6 +80,7 @@ Ui.SectionBody {
   property string openSection: ""
   property int openIndex: -1
   property string openWidgetId: ""
+  property real savedScrollY: 0
   readonly property bool editingWidget: openSection !== "" && openIndex >= 0
   readonly property var openedWidget: app.barWidget !== undefined && app.barWidget !== null
     ? app.barWidget : ({})
@@ -97,13 +98,18 @@ Ui.SectionBody {
     openIndex = -1
     openWidgetId = ""
     app.clearBarWidget()
+    app.restoreBodyScroll(savedScrollY)
   }
 
   function openWidget(section, index, id) {
+    // Capture before flipping editingWidget: hiding the main list shrinks
+    // contentHeight and Flickable immediately clamps contentY to 0.
+    savedScrollY = app.saveBodyScroll()
     openSection = String(section)
     openIndex = index
     openWidgetId = String(id)
     app.loadBarWidget(section, index)
+    app.scrollBodyTo(0)
   }
 
   function fieldIsSet(key) {
