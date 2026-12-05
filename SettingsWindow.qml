@@ -305,6 +305,18 @@ Item {
   function pollPlugins() { pollInto(pluginsPoll, ["plugin", "poll"]) }
   Poller { id: pluginsPoll; onParsed: function(value) { root.pluginsReportLive = value } }
 
+  // Per-widget bar settings, loaded on demand when drilling into a widget so
+  // large schemas and entry values do not ride in every state read.
+  property var barWidgetLive: null
+  property var barWidgetTarget: null
+  readonly property var barWidget: barWidgetLive !== null ? barWidgetLive : ({})
+  function loadBarWidget(section, index) {
+    barWidgetTarget = { section: String(section), index: Number(index) }
+    pollInto(barWidgetPoll, ["bar", "widget", String(section), String(index)])
+  }
+  function clearBarWidget() { barWidgetTarget = null; barWidgetLive = null }
+  Poller { id: barWidgetPoll; onParsed: function(value) { root.barWidgetLive = value } }
+
   // What the update cache says: which plugins have a job in flight, how the
   // last one went, and the verdicts the sweep left behind. Read here rather
   // than in the page, because a page calls `app` and does not shell out — the
@@ -1407,13 +1419,19 @@ Item {
         }
         return
       case "bluetooth": pollBluetooth(); return
+      case "bar": if (args.length > 1 && (String(args[1]) === "set-at" || String(args[1]) === "unset-at")
+                      && root.barWidgetTarget !== null) {
+          loadBarWidget(root.barWidgetTarget.section, root.barWidgetTarget.index)
+        }
+        return
     }
   }
 
   function slicesFor(args) {
     if (!args || args.length === 0) return []
     switch (String(args[0])) {
-      case "bar": return ["bar"]
+      case "bar": return args.length > 1 && String(args[1]) === "defaults"
+        ? ["bar", "plugins", "hyprChanged"] : ["bar"]
       case "plugin": return ["plugins", "pluginUpdates", "selfUpdate"]
       case "keys": return ["bindings"]
       case "workspaces": return ["workspaces"]
@@ -1471,6 +1489,7 @@ Item {
   // which is why the changed list comes along with all of them.
   function slicesForKey(key) {
     var name = String(key || "")
+    if (name === "bar-id") return ["bar", "plugins", "hyprChanged"]
     if (name.indexOf("bar-") === 0) return ["bar", "hyprChanged"]
     if (name.indexOf("idle-") === 0) return ["idle", "hyprChanged"]
     if (name.indexOf("monitor") === 0) return ["monitors", "hyprChanged"]
@@ -2713,19 +2732,6 @@ Item {
   }
 
   // ---------------- sections ----------------------------------------------
-
-
-  // The bar's centre section is anchored on a widget id; offer the ids the
-  // user actually has in their bar rather than a hardcoded list.
-  function barWidgetIds() {
-    var ids = []
-    if (!plugins) return ids
-    for (var i = 0; i < plugins.length; i++) {
-      var kinds = plugins[i].kinds || []
-      if (kinds.indexOf("bar-widget") !== -1) ids.push(plugins[i].id)
-    }
-    return ids
-  }
 
   // ---------------- shared row components ----------------------------------
 

@@ -32,9 +32,13 @@ setting_current() {
     text-scale) omarchy display text size 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | head -n1 ;;
     workspace-layout) omarchy-hyprland-workspace-layout-default 2>/dev/null | head -n1 ;;
     nightlight) nightlight_enabled ;;
+    bar-id) jq -r 'if ((.bar.id // "") | tostring) != "" then (.bar.id | tostring) else "omarchy.bar" end' <<<"$(read_shell_json)" ;;
+    bar-visible) bar_visible ;;
     bar-position) jq -r '.bar.position // "top"' <<<"$(read_shell_json)" ;;
-    bar-background) jq -r '.bar.background // (if ((.bar.transparent // false) == true) then "none" else "opaque" end)' <<<"$(read_shell_json)" ;;
-    bar-center-anchor) jq -r '.bar.centerAnchor // ""' <<<"$(read_shell_json)" ;;
+    bar-background) jq -r '.bar.background // (if .bar.transparent == false then "opaque" else "none" end)' <<<"$(read_shell_json)" ;;
+    bar-clock-format) jq -r '[ (.bar.layout // {})[][]? | select(.id == "omarchy.clock") | .format ] | first // "dddd HH:mm"' <<<"$(read_shell_json)" ;;
+    bar-clock-vertical-format) jq -r '[ (.bar.layout // {})[][]? | select(.id == "omarchy.clock") | .verticalFormat ] | first // "HH\n\u2014\nmm"' <<<"$(read_shell_json)" ;;
+    bar-battery-percentage) jq -r '[ (.bar.layout // {})[][]? | select(.id == "omarchy.power") | .showPercentage ] | first | . == true' <<<"$(read_shell_json)" ;;
     bar-active-switch-count|bar-network-warning|bar-battery-warnings)
       jq -r --arg field "$(gear_field "$1")" '[ (.bar.layout // {})[][]?
         | select(.id == "io.github.twiking.omacontrol") | .[$field] ] | first | . != false' \
@@ -109,9 +113,9 @@ track_write() {
   fi
 
   if [[ $value == "$original" ]]; then
-    edit_store 'if .written then .written |= del(.[$k]) else . end' --arg k "$key"
+    note_store 'if .written then .written |= del(.[$k]) else . end' --arg k "$key"
   else
-    edit_store '.written = ((.written // {}) | (if has($k) then . else .[$k] = $o end))' \
+    note_store '.written = ((.written // {}) | (if has($k) then . else .[$k] = $o end))' \
       --arg k "$key" --arg o "$original"
   fi
 }
@@ -126,13 +130,22 @@ written_changed() {
 # meant opaque — so Undo all puts back the look that was there instead of
 # asking a setter a question it no longer answers.
 bar_background_migrate() {
-  jq -e '(.written // {}) | has("bar-transparent")' <<<"$(read_store)" >/dev/null || return 0
+  local store
+  store=$(read_store)
+  # centerAnchor was removed when Omarchy split the center section into
+  # centerBegin, center and centerEnd; drop any recorded original so Undo all
+  # does not try to write a key the bar no longer reads.
+  if jq -e '(.written // {}) | has("bar-center-anchor")' <<<"$store" >/dev/null; then
+    note_store 'if .written then .written |= del(.["bar-center-anchor"]) else . end'
+    store=$(read_store)
+  fi
+  jq -e '(.written // {}) | has("bar-transparent")' <<<"$store" >/dev/null || return 0
   local look=opaque
-  [[ $(jq -r '.written["bar-transparent"]' <<<"$(read_store)") == true ]] && look=none
-  if jq -e '(.written // {}) | has("bar-background")' <<<"$(read_store)" >/dev/null; then
-    edit_store 'if .written then .written |= del(.["bar-transparent"]) else . end'
+  [[ $(jq -r '.written["bar-transparent"]' <<<"$store") == true ]] && look=none
+  if jq -e '(.written // {}) | has("bar-background")' <<<"$store" >/dev/null; then
+    note_store 'if .written then .written |= del(.["bar-transparent"]) else . end'
   else
-    edit_store 'if .written then .written |= del(.["bar-transparent"]) else . end
+    note_store 'if .written then .written |= del(.["bar-transparent"]) else . end
       | .written = ((.written // {}) | .["bar-background"] = $look)' --arg look "$look"
   fi
 }
@@ -209,6 +222,15 @@ set_key_apply() {
         # left holding our stdout keeps bin/omacontrol's output open for ever.
         [[ $(nightlight_enabled) == "$value" ]] || omarchy-toggle-nightlight >/dev/null 2>&1
       fi ;;
+    bar-id)
+      [[ -n $value ]] || die "no bar id given"
+      omarchy bar use "$value" >/dev/null 2>&1 || die "could not switch bar to '$value'" ;;
+    bar-visible)
+      case $value in
+        true) omarchy toggle bar off >/dev/null 2>&1 ;;
+        false) omarchy toggle bar on >/dev/null 2>&1 ;;
+        *) die "'$value' is not true or false" ;;
+      esac ;;
     bar-position)
       case $value in
         top|bottom|left|right) omarchy bar position "$value" ;;
@@ -219,9 +241,15 @@ set_key_apply() {
         opaque|glassy|none) omarchy bar background "$value" ;;
         *) die "bad bar background '$value'" ;;
       esac ;;
-    bar-center-anchor)
-      [[ -n $value ]] || die "no widget id given"
-      edit_shell_json '.bar = ((.bar // {}) | .centerAnchor = $id)' --arg id "$value" ;;
+    bar-clock-format)
+      [[ -n $value ]] || die "no clock format given"
+      edit_shell_json '(.bar.layout[]?[]? | select(.id == "omarchy.clock")) |= (.format = $fmt)' --arg fmt "$value" ;;
+    bar-clock-vertical-format)
+      [[ -n $value ]] || die "no vertical clock format given"
+      edit_shell_json '(.bar.layout[]?[]? | select(.id == "omarchy.clock")) |= (.verticalFormat = $fmt)' --arg fmt "$value" ;;
+    bar-battery-percentage)
+      [[ $value == true || $value == false ]] || die "'$value' is not true or false"
+      edit_shell_json '(.bar.layout[]?[]? | select(.id == "omarchy.power")) |= (.showPercentage = $enabled)' --argjson enabled "$value" ;;
     bar-active-switch-count|bar-network-warning|bar-battery-warnings)
       [[ $value == true || $value == false ]] || die "'$value' is not true or false"
       edit_shell_json '(.bar.layout[]?[]? | select(.id == "io.github.twiking.omacontrol"))
@@ -307,9 +335,8 @@ setting_reset() {
   local key=${1:-}
   [[ -n $key ]] || die "no setting given"
 
-  # The transparency switch's old name. Reached only from outside --all,
-  # which has already migrated: the original now lives under the new name.
-  if [[ $key == bar-transparent ]]; then bar_background_migrate; return 0; fi
+  # The transparency switch's old name, and the retired centerAnchor key.
+  if [[ $key == bar-transparent || $key == bar-center-anchor ]]; then bar_background_migrate; return 0; fi
 
   # Everything this window has a hand in, each by its own way back. The
   # per-device overrides go through the same door as the rest rather than
@@ -350,7 +377,7 @@ setting_reset() {
     original=$(jq -r --arg k "$key" '(.written // {}) | if has($k) then .[$k] else empty end' <<<"$(read_store)")
     [[ -n $original ]] || return 0
     setting_write "$key" "$original"
-    edit_store 'if .written then .written |= del(.[$k]) else . end' --arg k "$key"
+    note_store 'if .written then .written |= del(.[$k]) else . end' --arg k "$key"
     # A display keeps no record of its own once it is back to what it was. The
     # rule goes with the last setting on it, and not before: what is left in
     # there is the mode or scale filled in to keep the rule complete, which

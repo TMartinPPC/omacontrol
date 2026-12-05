@@ -54,12 +54,23 @@ state_changed() {
 # re-read. Written out twice it would drift, and the page would show one shape
 # or the other depending on which read answered last.
 BAR_STATE_JQ='{
+  id: (if (($cfg.bar.id // "") | tostring) != "" then ($cfg.bar.id | tostring) else "omarchy.bar" end),
+  visible: $barVisible,
+  laptop: $barLaptop,
   position: (($cfg.bar.position // "top") | tostring),
   # opaque, glassy or none, as the bar itself reads it; transparent is the
-  # pre-4.5 spelling the bar still honours.
+  # pre-4.5 spelling the bar still honours (unset defaults to none/clear).
   background: ($cfg.bar.background
-    // (if (($cfg.bar.transparent // false) == true) then "none" else "opaque" end)),
-  centerAnchor: (($cfg.bar.centerAnchor // "") | tostring),
+    // (if $cfg.bar.transparent == false then "opaque" else "none" end)),
+  clock: ([ ($cfg.bar.layout // {})[][]? | select(.id == "omarchy.clock") ]
+    | (first // {}) | {
+      format: (.format // "dddd HH:mm"),
+      verticalFormat: (.verticalFormat // "HH\n\u2014\nmm")
+    }),
+  power: ([ ($cfg.bar.layout // {})[][]? | select(.id == "omarchy.power") ]
+    | (first // {}) | {
+      showPercentage: (.showPercentage == true)
+    }),
   # The gear absent from the bar has no entry, and reads as every default.
   gear: ([ ($cfg.bar.layout // {})[][]? | select(.id == "io.github.twiking.omacontrol") ]
     | (first // {}) | {
@@ -87,7 +98,10 @@ BAR_STATE_JQ='{
     # (No apostrophes in here: this whole filter is one single-quoted
     # string, and one would end it.)
     .value = ([((.value // []) | (if type == "array" then . else [] end))[]?
-      | if .id == "omarchy.spacer" then ((.size // 12) | tonumber? // 12) else null end])))
+      | if .id == "omarchy.spacer" then ((.size // 12) | tonumber? // 12) else null end]))),
+  # Safe ids and custom-module flags for widgets stashed in .barHidden, so
+  # disabled custom modules stay visible under Disabled without exposing keys.
+  hidden: $barHidden
 }'
 
 # A scoped read. The window answers a click with one of these: a bar edit
@@ -115,7 +129,7 @@ state_slice() {
   local name=${1:-}
   case $name in
     # Straight from shell.json, and the only two that need no producer at all.
-    bar) jq -cn --argjson cfg "$(read_shell_json)" "{ bar: $BAR_STATE_JQ }" ;;
+    bar) jq -cn --argjson cfg "$(read_shell_json)" --argjson barVisible "$(bar_visible)" --argjson barLaptop "$(bar_is_laptop)" --argjson barHidden "$(bar_hidden_ids)" "{ bar: $BAR_STATE_JQ }" ;;
     idle) jq -cn --argjson cfg "$(read_shell_json)" \
       '{ idle: { screensaver: (($cfg.idle.screensaver // 150) | tonumber? // 150),
                  lock: (($cfg.idle.lock // 300) | tonumber? // 300) } }' ;;
@@ -308,6 +322,9 @@ state() {
 
   jq -cn \
     --argjson cfg "$cfg" \
+    --argjson barVisible "$(bar_visible)" \
+    --argjson barLaptop "$(bar_is_laptop)" \
+    --argjson barHidden "$(bar_hidden_ids)" \
     --argjson themes "${themes:-[]}" \
     --argjson fonts "${fonts:-[]}" \
     --arg theme "$theme" \
