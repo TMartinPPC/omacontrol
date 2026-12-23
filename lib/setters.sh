@@ -120,38 +120,42 @@ track_write() {
   fi
 }
 
-# The keys this window has written and what they were before it did.
+# The keys this window has written and what they were before it did. A
+# bar-transparent record is a background changed before the background had
+# three values, and the page shows it as one; a bar-center-anchor record is
+# about a setting nothing reads any more, so it is not a change to show.
 written_changed() {
-  jq -c '(.written // {}) | keys' <<<"$(read_store)"
+  jq -c '(.written // {}) | keys
+    | map(select(. != "bar-center-anchor"))
+    | map(if . == "bar-transparent" then "bar-background" else . end) | unique' <<<"$(read_store)"
 }
 
-# The transparency switch became a three-way background with 4.5, under a new
-# name. The recorded original moves with it — true meant none, anything else
-# meant opaque — so Undo all puts back the look that was there instead of
-# asking a setter a question it no longer answers.
-bar_background_migrate() {
-  local store
-  store=$(read_store)
-  # centerAnchor was removed when Omarchy split the center section into
-  # centerBegin, center and centerEnd; drop any recorded original so Undo all
-  # does not try to write a key the bar no longer reads.
-  if jq -e '(.written // {}) | has("bar-center-anchor")' <<<"$store" >/dev/null; then
-    note_store 'if .written then .written |= del(.["bar-center-anchor"]) else . end'
-    store=$(read_store)
-  fi
-  jq -e '(.written // {}) | has("bar-transparent")' <<<"$store" >/dev/null || return 0
-  local look=opaque
-  [[ $(jq -r '.written["bar-transparent"]' <<<"$store") == true ]] && look=none
-  if jq -e '(.written // {}) | has("bar-background")' <<<"$store" >/dev/null; then
-    note_store 'if .written then .written |= del(.["bar-transparent"]) else . end'
-  else
-    note_store 'if .written then .written |= del(.["bar-transparent"]) else . end
-      | .written = ((.written // {}) | .["bar-background"] = $look)' --arg look "$look"
-  fi
+# Up to 1.2.0 the bar had an on/off Transparent switch and a centred-widget
+# picker, and a change to either was recorded as bar-transparent or
+# bar-center-anchor. Both settings are gone, so a record left under either
+# could never be put back and stopped Undo all short.
+# - bar-transparent becomes the background it stood for, the way Omarchy reads
+#   transparent: true is clear, false is opaque. Where both exist the older
+#   record holds the value from before either change, so it is the one kept.
+# - bar-center-anchor is dropped. Omarchy no longer reads centerAnchor, so
+#   there is nothing to put back.
+written_migrate_bar_settings() {
+  jq -e '(.written // {}) | has("bar-transparent") or has("bar-center-anchor")' \
+    <<<"$(read_store)" >/dev/null || return 0
+  note_store '.written |= (
+      del(.["bar-center-anchor"])
+      | if has("bar-transparent") then
+          (if .["bar-transparent"] == "true" then "none" else "opaque" end) as $background
+          | del(.["bar-transparent"]) | .["bar-background"] = $background
+        else . end)'
 }
 
 set_key() {
   local key=${1:-} value=${2:-}
+
+  # Before the write, so a background set back to what an old record says it
+  # was clears the mark instead of leaving that record behind.
+  [[ $key == bar-background ]] && written_migrate_bar_settings
 
   if setting_tracked "$key"; then
     # Unlike a Hyprland key there is nothing to delete — the value has to be
@@ -335,18 +339,17 @@ setting_reset() {
   local key=${1:-}
   [[ -n $key ]] || die "no setting given"
 
-  # The transparency switch's old name, and the retired centerAnchor key.
-  if [[ $key == bar-transparent || $key == bar-center-anchor ]]; then bar_background_migrate; return 0; fi
+  case $key in
+    --all|bar-background|bar-transparent|bar-center-anchor) written_migrate_bar_settings ;;
+  esac
+  [[ $key == bar-center-anchor ]] && return 0
+  [[ $key == bar-transparent ]] && key=bar-background
 
   # Everything this window has a hand in, each by its own way back. The
   # per-device overrides go through the same door as the rest rather than
   # being cleared behind their backs.
   if [[ $key == --all ]]; then
     local k
-    # A transparency toggle recorded under the old name moves to the new one
-    # before the keys are listed, or the loop below would ask a setter that
-    # no longer answers.
-    bar_background_migrate
     while read -r k; do
       [[ -n $k ]] || continue
       setting_reset "$k"
