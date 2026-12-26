@@ -246,26 +246,27 @@ Ui.SectionBody {
   // Matches Omarchy's Appearance → Menu Bar → Bar Indicators → Clock presets,
   // keeping any hand-written format in shell.json selectable as well.
   readonly property var clockFormatOptions: {
+    var sample = new Date(2026, 4, 3, 14, 30, 5)
     var presets = page.vertical ? [
       { value: "HH\n\u2014\nmm", label: "14 \u2014 30" },
       { value: "h\n\u2014\nmm\nAP", label: "2 \u2014 30 PM" },
       { value: "dd\nMMM\n'W'ww\n''yy", label: "03 May W18 '26" },
       { value: "HH\nmm", label: "14 30" }
     ] : [
-      { value: "dddd HH:mm", label: "Sunday 14:30" },
-      { value: "dddd h:mm AP", label: "Sunday 2:30 PM" },
-      { value: "dddd HH:mm:ss", label: "Sunday 14:30:05" },
-      { value: "dddd h:mm:ss AP", label: "Sunday 2:30:05 PM" },
+      { value: "dddd HH:mm", label: page.app.formatDate(sample, "dddd HH:mm") },
+      { value: "dddd h:mm AP", label: page.app.formatDate(sample, "dddd h:mm AP") },
+      { value: "dddd HH:mm:ss", label: page.app.formatDate(sample, "dddd HH:mm:ss") },
+      { value: "dddd h:mm:ss AP", label: page.app.formatDate(sample, "dddd h:mm:ss AP") },
       { value: "HH:mm", label: "14:30" },
       { value: "h:mm AP", label: "2:30 PM" },
-      { value: "ddd d MMM HH:mm", label: "Sun 3 May 14:30" },
-      { value: "ddd d MMM h:mm AP", label: "Sun 3 May 2:30 PM" },
+      { value: "ddd d MMM HH:mm", label: page.app.formatDate(sample, "ddd d MMM HH:mm") },
+      { value: "ddd d MMM h:mm AP", label: page.app.formatDate(sample, "ddd d MMM h:mm AP") },
       { value: "d MMMM 'W'ww yyyy", label: "3 May W18 2026" },
       { value: "yyyy-MM-dd HH:mm", label: "2026-05-03 14:30" }
     ]
     var cur = page.clockFormatValue
     if (cur !== "") {
-      var found = false
+      let found = false
       for (let i = 0; i < presets.length; i++)
         if (presets[i].value === cur) { found = true; break }
       if (!found) presets.push({ value: cur, label: cur.replace(/\n/g, " ") })
@@ -833,8 +834,12 @@ Ui.SectionBody {
           if (f.type === "multiselect") return multiselectFieldComponent
           return textFieldComponent
         }
-        onLoaded: if (item) item.field = fieldLoader.modelData
-        onModelDataChanged: if (item) item.field = fieldLoader.modelData
+        Binding {
+          target: fieldLoader.item
+          property: "field"
+          value: fieldLoader.modelData
+          when: fieldLoader.item !== null
+        }
       }
     }
   }

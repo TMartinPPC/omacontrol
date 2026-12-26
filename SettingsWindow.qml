@@ -2775,7 +2775,7 @@ Item {
                     dragOffset = mouse.y - scrollTrack.thumbY
                   } else {
                     dragOffset = scrollTrack.thumbHeight / 2
-                    var target = (mouse.y - dragOffset) / scrollTrack.thumbRange * scrollTrack.maxScroll
+                    let target = (mouse.y - dragOffset) / scrollTrack.thumbRange * scrollTrack.maxScroll
                     root.scrollBodyTo(target)
                   }
                 }

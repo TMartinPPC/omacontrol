@@ -115,7 +115,7 @@ Item {
               textFormat: Text.PlainText
               anchors.centerIn: parent
               visible: tile.modelData.video === true
-              text: "Video"
+              text: Local.Strings.t("ui.pictureGrid.video")
               color: Local.Palette.muted
               font.family: Local.Palette.fontFamily
               font.pixelSize: Style.font.caption
