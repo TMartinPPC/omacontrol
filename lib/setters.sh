@@ -247,8 +247,6 @@ set_key_apply() {
         opaque|glassy|none) omarchy bar background "$value" ;;
         *) die "bad bar background '$value'" ;;
       esac ;;
-<<<<<<< HEAD
-=======
     bar-clock-format)
       [[ -n $value ]] || die "no clock format given"
       edit_shell_json '(.bar.layout[]?[]? | select(.id == "omarchy.clock")) |= (.format = $fmt)' --arg fmt "$value" ;;
@@ -258,7 +256,6 @@ set_key_apply() {
     bar-battery-percentage)
       [[ $value == true || $value == false ]] || die "'$value' is not true or false"
       edit_shell_json '(.bar.layout[]?[]? | select(.id == "omarchy.power")) |= (.showPercentage = $enabled)' --argjson enabled "$value" ;;
->>>>>>> 33fd116 (feat(bar): Omarchy 4.6 compatibility updates)
     bar-active-switch-count|bar-network-warning|bar-battery-warnings)
       [[ $value == true || $value == false ]] || die "'$value' is not true or false"
       edit_shell_json '(.bar.layout[]?[]? | select(.id == "io.github.twiking.omacontrol"))
